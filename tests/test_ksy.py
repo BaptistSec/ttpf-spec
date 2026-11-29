@@ -14,8 +14,10 @@ def build_sample():
     etpf += struct.pack("<IIII", 7 | (7 << 14), 7 | (98 << 3) | (1 << 24), 1, 0)
     etpf += struct.pack("<IIII", 15 | (31 << 14), 1 | (71 << 3) | (5 << 24), 0x12345, 9)
     etpf = etpf.ljust(0x100, b"\0")
-    table = struct.pack("<II", 0x200 // 0x100 | (7 << 26) | (2 << 30), 3) + struct.pack("<II", 0x300 // 0x100 | (8 << 26), 5)
-    head = (b"RDS5" + struct.pack("<IIII", 2, 1, 2, 1)).ljust(0x18, b"\0") + table
+    # Chunk 0 ends at the ETPF block (0x100); chunk 1 ends at the file end
+    # (0x300). The table starts at +0x10.
+    table = struct.pack("<II", 1 | (7 << 26) | (2 << 30), 3) + struct.pack("<II", 3 | (8 << 26), 5)
+    head = (b"RDS5" + struct.pack("<III", 2, 1, 2)).ljust(0x10, b"\0") + table
     return head.ljust(0x100, b"\0") + etpf + bytes(range(16)).ljust(0x100, b"\0")
 
 def main():
@@ -32,7 +34,7 @@ def main():
     got = [(d.width, d.height, d.dxgi_format, d.mip_field, d.start_page) for d in t.etpf.descriptors]
     assert [g[:3] + g[4:] for g in got] == [r[:3] + r[4:] for r in ref["descriptors"]], (got, ref)
     e0, e1 = t.chunk_table
-    assert (e0.file_end, e0.next_codec, e0.virtual_end) == (0x200, 7, 3 * 0x4000 + 2 * 0x1000)
+    assert (e0.file_end, e0.next_codec, e0.virtual_end) == (0x100, 7, 3 * 0x4000 + 2 * 0x1000)
     assert (e1.file_end, e1.next_codec, e1.virtual_end) == (0x300, 8, 5 * 0x4000)
     assert t.etpf.field_c == 0x4290
     print("ksy compiled and agrees with check.py: ok")
