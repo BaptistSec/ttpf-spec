@@ -4,8 +4,12 @@ meta:
   endian: le
   license: MIT
 doc: |
-  Layout as documented by SentinelInteractive/0x52504639 (MIT). Not official.
-  Chunk 0 is the ETPF block at header_pages * 0x100.
+  Layout as documented by SentinelInteractive/0x52504639 (MIT) and paryzius/ttpf-viewer.
+  The header and chunk table were checked against 57 retail Xbox packs and the
+  running title (VALIDATION.md); the ETPF fields still come from the community
+  sources. Not official.
+  Chunk 0 covers the RDS5 header/table and ends where the ETPF block starts;
+  chunk 1 is the ETPF block.
 seq:
   - id: magic
     contents: "RDS5"
@@ -17,17 +21,13 @@ seq:
   - id: size_high_and_unknown
     type: u4
     doc: bits 0..7 are bits 32..39 of the total size (ttpf-viewer); the rest is unknown
-  - id: header_pages
-    type: u4
-  - id: unknown_14
-    size: 4
   - id: chunk_table
     type: chunk_entry
     repeat: expr
     repeat-expr: chunk_count
 instances:
   etpf:
-    pos: header_pages * 0x100
+    pos: chunk_table[0].file_end
     type: etpf
 types:
   chunk_entry:
@@ -40,6 +40,7 @@ types:
     instances:
       file_end:
         value: (lo & 0x03ffffff) * 0x100
+        doc: chunk 0 ends at the ETPF block; chunk 1 is the ETPF block
       next_codec:
         value: (lo >> 26) & 0xf
         doc: codec of the NEXT chunk; 0 RAW, 1..7 BCPack BC1..BC7, 8 ZLIB
